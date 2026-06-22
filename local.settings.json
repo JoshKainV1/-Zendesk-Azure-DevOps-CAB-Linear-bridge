@@ -1,0 +1,21 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+
+    "ZENDESK_WEBHOOK_SECRET": "your-zendesk-signing-secret",
+
+    "ADO_ORG_URL": "https://dev.azure.com/your-org",
+    "ADO_PROJECT": "your-project",
+    "ADO_PAT": "your-azure-devops-personal-access-token",
+    "ADO_CAB_WORKITEM_TYPE": "Change Request",
+
+    "LINEAR_API_KEY": "your-linear-api-key",
+    "LINEAR_TEAM_ID": "your-linear-team-id",
+
+    "ZENDESK_SUBDOMAIN": "your-subdomain",
+    "ZENDESK_EMAIL": "you@company.com",
+    "ZENDESK_API_TOKEN": "your-zendesk-api-token"
+  }
+}
