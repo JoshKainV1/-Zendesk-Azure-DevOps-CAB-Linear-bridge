@@ -1,25 +1,32 @@
-# Zendesk → Azure DevOps CAB + Linear bridge
+# Zendesk → Azure DevOps CAB + Linear Bridge
 
-Azure Function (Node.js, v4 programming model) that receives a Zendesk
-webhook on ticket creation, creates a CAB work item in Azure DevOps, creates
-a linked ticket in Linear, and writes both links back onto the Zendesk
-ticket as an internal note.
+Azure Function (Node.js, v4 programming model) that receives a Zendesk webhook on ticket creation, creates a CAB work item in Azure DevOps, creates a linked ticket in Linear, and writes both links back onto the Zendesk ticket as an internal note.
+
+## How it works
+
+```
+Zendesk ticket created (tagged needs_cab)
+  └─▶ Azure Function (HTTP trigger)
+        ├─▶ Azure DevOps  — creates CAB work item
+        ├─▶ Linear        — creates linked issue (GraphQL)
+        └─▶ Zendesk       — writes both URLs as internal note
+```
+
+All field mapping lives in `templates.js`. That's the only file you need to touch when your CAB form fields or Linear ticket format changes.
 
 ## Project layout
 
 ```
-src/
-  index.js              entry point - registers the function
-  functions/
-    zendeskWebhook.js    the HTTP-triggered handler (orchestration)
-  templates.js           <-- field mapping / template logic, edit this for changes
-  azureDevOpsClient.js   Azure DevOps work item creation
-  linearClient.js        Linear issue creation (GraphQL)
-  zendeskClient.js       writes the result back to Zendesk
-  verifySignature.js     HMAC verification of incoming Zendesk webhooks
+index.js                  entry point — registers the function
+zendeskWebhook.js         HTTP-triggered handler (orchestration)
+templates.js              field mapping / template logic  ← edit this for changes
+azureDevOpsClient.js      Azure DevOps work item creation
+linearClient.js           Linear issue creation (GraphQL)
+zendeskClient.js          writes the result back to Zendesk
+verifySignature.js        HMAC verification of incoming Zendesk webhooks
 host.json
 package.json
-local.settings.json      local-only secrets, DO NOT commit this file
+local.settings.json       local-only secrets, DO NOT commit this file
 ```
 
 ## 1. Local setup
@@ -30,20 +37,18 @@ npm install -g azure-functions-core-tools@4
 func start
 ```
 
-Fill in `local.settings.json` with your real values (see template in the
-file) before running locally. This file should be in `.gitignore`.
+Fill in `local.settings.json` with your real values before running locally. This file should be in `.gitignore`.
 
 ## 2. Required credentials
 
-| Variable              | Where to get it                                                   |
-|------------------------|---------------------------------------------------------------------|
-| ZENDESK_WEBHOOK_SECRET | Shown when you create the webhook in Zendesk Admin Center           |
-| ADO_PAT                | Azure DevOps → User Settings → Personal Access Tokens (Work Items: Read & Write) |
-| LINEAR_API_KEY         | Linear → Settings → API → Personal API keys                         |
-| ZENDESK_API_TOKEN      | Zendesk Admin Center → Apps and integrations → APIs                 |
+| Variable | Where to get it |
+|---|---|
+| `ZENDESK_WEBHOOK_SECRET` | Shown when you create the webhook in Zendesk Admin Center |
+| `ADO_PAT` | Azure DevOps → User Settings → Personal Access Tokens (Work Items: Read & Write) |
+| `LINEAR_API_KEY` | Linear → Settings → API → Personal API keys |
+| `ZENDESK_API_TOKEN` | Zendesk Admin Center → Apps and integrations → APIs |
 
-Store these as **Application Settings** on the Function App in Azure (or
-better, reference them from **Azure Key Vault**) — never hardcode them.
+Store these as **Application Settings** on the Function App in Azure (or better, reference them from **Azure Key Vault**) — never hardcode them.
 
 ## 3. Deploy to Azure
 
@@ -63,7 +68,7 @@ az functionapp create \
 func azure functionapp publish zendesk-cab-linear
 ```
 
-Then set the application settings (repeat for each variable):
+Set the application settings (repeat for each variable):
 
 ```bash
 az functionapp config appsettings set \
@@ -84,7 +89,7 @@ Grab the function key from the portal (Function App → Functions → zendeskWeb
 - Endpoint URL: the Azure Function URL above (including `?code=...`)
 - Request method: POST
 - Request format: JSON
-- Authentication: none needed here since the signing secret + function key already secure it
+- Authentication: none needed — the signing secret + function key already secure it
 
 **Trigger** (Admin Center → Business rules → Triggers → Add trigger):
 - Condition: Ticket is Created, Tags contains `needs_cab` (adjust to your tagging convention)
@@ -101,15 +106,6 @@ Grab the function key from the portal (Function App → Functions → zendeskWeb
 }
 ```
 
-## 5. Editing the templates
+## 5. Monitoring
 
-All field mapping logic lives in `src/templates.js`. Change the
-`buildCabWorkItemPatch` and `buildLinearIssueInput` functions there when
-your CAB form fields or Linear ticket format change — nothing else needs
-touching.
-
-## 6. Monitoring
-
-Application Insights is wired up automatically via `host.json`. Use it to
-see logs and failures per execution, and to set up an alert (e.g. email)
-if any invocation fails — useful given this is a change-management process.
+Application Insights is wired up automatically via `host.json`. Use it to see logs and failures per execution, and set up an alert (e.g. email) if any invocation fails — useful given this is a change-management process.
